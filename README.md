@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000) for the learner dashboard, or [http://localhost:3000/community](http://localhost:3000/community) for the community chat.
 
 ## Current scope
 
@@ -18,5 +18,7 @@ Open [http://localhost:3000](http://localhost:3000).
 - Post messages, add reactions, and revisit locally saved messages in the same browser.
 - View community updates, help tips, and community guidelines.
 - Responsive navigation and chat layout for desktop and mobile.
+- Learner home dashboard with profile, badge progress, onboarding module, and certificate status.
+- Open the Kaia assistant from the launcher, with first-visit, returning-visit, and expanded welcome states.
 
-The current app is a front-end prototype backed by sample data and browser-local message storage. A shared, multi-user experience requires connecting an authenticated chat API and real-time transport; those service details are not configured in this project.
+The assistant panel docks at 400×800 on desktop and fills the viewport at widths up to 520px. Its welcome state is stored in browser local storage. The UI is not connected to an assistant backend yet: outgoing prompts remain local, and incoming replies can be previewed by dispatching a `kaia:reply` browser event with a `{ message: string }` detail. A shared, multi-user experience requires connecting an authenticated chat API and real-time transport; those service details are not configured in this project.

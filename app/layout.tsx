@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import { Geist } from "next/font/google";
 import "./globals.css";
 
+const geist = Geist({ subsets: ["latin"] });
+
 export const metadata: Metadata = {
-  title: "Kaia Community",
-  description: "A welcoming space for learning, sharing, and connecting.",
+  title: "Si Her DeFi | Learning Dashboard",
+  description: "Your Si Her DeFi learning journey, community, and earned badges.",
 };
 
 export default function RootLayout({
@@ -13,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className={geist.className}>{children}</body>
     </html>
   );
 }

@@ -1,11 +1,31 @@
 "use client";
 
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import type { IconType } from "react-icons";
+import {
+  LuArrowRight,
+  LuBell,
+  LuCalendarDays,
+  LuChevronRight,
+  LuCircleHelp,
+  LuHash,
+  LuMegaphone,
+  LuMenu,
+  LuMessageCircle,
+  LuPaperclip,
+  LuPin,
+  LuPlus,
+  LuSearch,
+  LuSend,
+  LuSmile,
+  LuSparkles,
+  LuUsers,
+  LuX,
+} from "react-icons/lu";
 import {
   ChannelId,
   ChatMessage,
   CommunityProgram,
-  channelLabels,
   programs,
 } from "@/shared/data/programs";
 
@@ -19,46 +39,36 @@ const avatarColors: Record<ChatMessage["tone"], string> = {
   rose: "bg-[#fae6ee] text-[#a54c72]",
 };
 
+const iconMap = {
+  search: LuSearch,
+  plus: LuPlus,
+  send: LuSend,
+  hash: LuHash,
+  megaphone: LuMegaphone,
+  sparkles: LuSparkles,
+  help: LuCircleHelp,
+  chevron: LuChevronRight,
+  menu: LuMenu,
+  close: LuX,
+  smile: LuSmile,
+  paperclip: LuPaperclip,
+  users: LuUsers,
+  pin: LuPin,
+  calendar: LuCalendarDays,
+  arrow: LuArrowRight,
+} satisfies Record<string, IconType>;
+
 function Icon({
   name,
   size = 18,
   className = "",
 }: {
-  name: "search" | "plus" | "send" | "hash" | "megaphone" | "sparkles" | "help" | "chevron" | "menu" | "close" | "smile" | "paperclip" | "users" | "pin" | "calendar" | "arrow";
+  name: keyof typeof iconMap;
   size?: number;
   className?: string;
 }) {
-  const common = {
-    width: size,
-    height: size,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.8,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-    className,
-    "aria-hidden": true as const,
-  };
-  const paths = {
-    search: <><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></>,
-    plus: <><path d="M12 5v14M5 12h14" /></>,
-    send: <><path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" /></>,
-    hash: <><path d="M4 9h16M3 15h16M10 3 8 21M16 3l-2 18" /></>,
-    megaphone: <><path d="m3 11 18-5v12L3 13v-2Z" /><path d="M11 14.5 13 21H8l-1.6-7.5" /></>,
-    sparkles: <><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" /><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" /></>,
-    help: <><circle cx="12" cy="12" r="9" /><path d="M9.6 9a2.5 2.5 0 1 1 4.5 1.5c-1.2 1.4-2.1 1.4-2.1 3" /><path d="M12 17h.01" /></>,
-    chevron: <path d="m9 18 6-6-6-6" />,
-    menu: <><path d="M4 6h16M4 12h16M4 18h16" /></>,
-    close: <><path d="m18 6-12 12M6 6l12 12" /></>,
-    smile: <><circle cx="12" cy="12" r="9" /><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01" /></>,
-    paperclip: <path d="m21.4 11.1-8.5 8.5a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" />,
-    users: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="10" cy="7" r="4" /><path d="M20 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" /></>,
-    pin: <><path d="m16 3 5 5-4 1-4 4-1 5-2-2-3 3-2-2 3-3-2-2 5-1 4-4 1-4Z" /></>,
-    calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 11h18" /></>,
-    arrow: <><path d="M5 12h14M13 6l6 6-6 6" /></>,
-  };
-  return <svg {...common}>{paths[name]}</svg>;
+  const IconComponent = iconMap[name];
+  return <IconComponent aria-hidden="true" size={size} className={className} />;
 }
 
 function readSavedMessages(program: CommunityProgram): {
@@ -251,7 +261,7 @@ export function CommunityChat() {
           >
             <Icon name="menu" />
           </button>
-          <a href="#" className="flex items-center gap-2.5" aria-label="Kaia community home">
+          <a href="/" className="flex items-center gap-2.5" aria-label="Back to the learning dashboard">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#552394] text-white">
               <Icon name="sparkles" size={19} />
             </span>
@@ -280,7 +290,7 @@ export function CommunityChat() {
             <span className="h-2 w-2 rounded-full bg-[#52ad7f]" /> Community is active
           </div>
           <button type="button" onClick={() => setActiveTab("Updates")} className="relative grid h-9 w-9 place-items-center rounded-xl text-[#77728d] hover:bg-[#f7f4fb]" aria-label="Notifications">
-            <span className="text-[17px]">♧</span><span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#df5871]" />
+            <LuBell aria-hidden="true" size={17} /><span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#df5871]" />
           </button>
           <div className="relative">
             <button type="button" onClick={() => setProfileMenuOpen(!profileMenuOpen)} className="flex items-center gap-2 rounded-full p-1 pr-1.5 hover:bg-[#f7f4fb]" aria-label="Open account menu" aria-expanded={profileMenuOpen}>

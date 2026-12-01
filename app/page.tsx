@@ -1,5 +1,5 @@
-import { CommunityChat } from "@/features/chat/CommunityChat";
+import { Dashboard } from "@/features/dashboard/Dashboard";
 
 export default function Home() {
-  return <CommunityChat />;
+  return <Dashboard />;
 }

@@ -13,21 +13,44 @@ import {
   LuChevronDown,
   LuChevronRight,
   LuChevronUp,
+  LuCheck,
+  LuCircleAlert,
   LuCircleHelp,
+  LuFileText,
   LuGlobe,
+  LuImage as LuImageIcon,
   LuInfo,
+  LuLockKeyhole,
   LuMessageCircle,
   LuPlus,
+  LuReply,
+  LuSquare,
   LuVolume2,
   LuX,
 } from "react-icons/lu";
 
 type PanelTab = "updates" | "chat" | "help";
 type WelcomeVariant = "first" | "returning";
+type SendState = "idle" | "replying" | "failed" | "slow";
+
+type ReplyContext = {
+  sender: string;
+  message: string;
+};
+
+type ComposerAttachment = {
+  id: string;
+  name: string;
+  size: number;
+  error?: string;
+};
 
 declare global {
   interface WindowEventMap {
     "kaia:reply": CustomEvent<{ message: string }>;
+    "kaia:send-failed": CustomEvent<{ question?: string }>;
+    "kaia:rate-limited": CustomEvent<{ retryAfterSeconds: number }>;
+    "kaia:registration-confirmed": CustomEvent<undefined>;
   }
 }
 
@@ -230,35 +253,125 @@ function UpdatesContent() {
 }
 
 function ChatContent({
+  isLocked,
   question,
   reply,
+  isReplying,
+  showPrompt,
+  onAskAccess,
+  onReplyTo,
+}: {
+  isLocked: boolean;
+  question: string | null;
+  reply: string | null;
+  isReplying: boolean;
+  showPrompt: boolean;
+  onAskAccess: () => void;
+  onReplyTo: (context: ReplyContext) => void;
+}) {
+  if (isLocked) {
+    return (
+      <div className="flex flex-1 flex-col justify-end gap-4 px-4 pb-4">
+        <div className="flex items-start gap-2.5 text-[12px] leading-[1.6] text-[#201a35]">
+          <KaiaAvatar size={30} />
+          <p>
+            Welcome to the Si Her DeFi member chat. Join the conversation once
+            your registration is confirmed.
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#e9e5f2] bg-[#f8f7fd] p-3.5">
+          <div className="flex items-start gap-2.5">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#f0eafb] text-[#552394]">
+              <LuLockKeyhole size={15} />
+            </span>
+            <div>
+              <p className="text-[12px] font-semibold text-[#201a35]">
+                Chat opens when you’re in the cohort
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#8986a9]">
+                Not sure you’re registered? Kaia can check.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onAskAccess}
+            className="mt-3 w-full rounded-full bg-[#552394] px-4 py-2.5 text-[12px] font-semibold text-white hover:bg-[#452076]"
+          >
+            Ask Kaia about my access
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <ConversationThread
+      question={question}
+      reply={reply}
+      isReplying={isReplying}
+      showPrompt={showPrompt}
+      onReplyTo={onReplyTo}
+    />
+  );
+}
+
+function ConversationThread({
+  question,
+  reply,
+  isReplying,
+  showPrompt = false,
+  onReplyTo,
 }: {
   question: string | null;
   reply: string | null;
+  isReplying: boolean;
+  showPrompt?: boolean;
+  onReplyTo: (context: ReplyContext) => void;
 }) {
   return (
-    <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-5">
-      <h2 className="text-sm font-semibold text-[#201a35]">Chat with Kaia</h2>
-      {question || reply ? (
-        <div className="space-y-3">
-          {question && (
-            <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-[#f2eafb] px-3 py-2.5 text-[11px] leading-4 text-[#38224f]">
-              {question}
-            </p>
-          )}
-          {reply && (
-            <p className="max-w-[90%] rounded-2xl rounded-bl-sm border border-[#efebf5] bg-white px-3 py-2.5 text-[11px] leading-4 text-[#4f4b69]">
-              {reply}
-            </p>
-          )}
-          {question && !reply && (
-            <p className="text-[10px] leading-4 text-[#8986a9]">
-              This prototype isn’t connected to Kaia yet, so your message
-              hasn’t been sent.
-            </p>
-          )}
+    <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 overflow-y-auto px-4 pb-4">
+      {question && (
+        <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-[#552394] px-3 py-2.5 text-[11px] leading-4 text-white">
+          {question}
+        </p>
+      )}
+      {isReplying && (
+        <div className="flex items-center gap-2.5 text-[11px] text-[#8986a9]">
+          <KaiaAvatar size={30} />
+          <span className="flex gap-1" aria-hidden="true">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#ca7eea]" />
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#b873e6] [animation-delay:150ms]" />
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#9858d7] [animation-delay:300ms]" />
+          </span>
+          Kaia is checking...
         </div>
-      ) : (
+      )}
+      {reply && (
+        <div className="flex items-start gap-2.5">
+          <KaiaAvatar size={30} />
+          <div className="min-w-0">
+            <p className="text-[12px] leading-[1.6] text-[#201a35]">{reply}</p>
+            <button
+              type="button"
+              onClick={() =>
+                onReplyTo({ sender: "the Si Her team", message: reply })
+              }
+              className="mt-1 flex items-center gap-1 text-[10px] font-medium text-[#7044a5] hover:text-[#552394]"
+            >
+              <LuReply size={13} />
+              Reply
+            </button>
+          </div>
+        </div>
+      )}
+      {showPrompt && (
+        <div className="flex items-center gap-2.5 text-[12px] leading-5 text-[#201a35]">
+          <KaiaAvatar size={30} />
+          Hola, Amara. What can I help with?
+        </div>
+      )}
+      {!question && !reply && !isReplying && !showPrompt && (
         <div className="flex flex-1 flex-col items-center justify-center text-center">
           <KaiaAvatar size={48} />
           <p className="mt-3 text-[12px] font-semibold text-[#201a35]">
@@ -273,29 +386,85 @@ function ChatContent({
   );
 }
 
+function formatFileSize(bytes: number) {
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 function PanelComposer({
+  draft,
+  onDraftChange,
   onQuestion,
+  onRetry,
+  onStop,
+  sendState,
+  rateLimitSeconds,
+  replyContext,
+  onClearReply,
+  conversationStarted,
 }: {
+  draft: string;
+  onDraftChange: (draft: string) => void;
   onQuestion: (question: string) => void;
+  onRetry: () => void;
+  onStop: () => void;
+  sendState: SendState;
+  rateLimitSeconds: number;
+  replyContext: ReplyContext | null;
+  onClearReply: () => void;
+  conversationStarted: boolean;
 }) {
-  const [draft, setDraft] = useState("");
   const [language, setLanguage] = useState("English");
   const [languageOpen, setLanguageOpen] = useState(false);
-  const [attachmentName, setAttachmentName] = useState<string | null>(null);
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const documentInputRef = useRef<HTMLInputElement>(null);
+  const hasAttachmentError = attachments.some((attachment) => attachment.error);
+
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "28px";
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 144)}px`;
+  }, [draft]);
+
+  function addFiles(fileList: FileList | null) {
+    if (!fileList) return;
+    const selectedFiles = Array.from(fileList);
+
+    setAttachments((current) => [
+      ...current,
+      ...selectedFiles.map((file, index) => {
+        const validType = /\.(png|jpe?g|pdf)$/i.test(file.name);
+        const error =
+          !validType || file.size > 10 * 1024 * 1024
+            ? "Too big. Max 10 MB, PNG, JPG or PDF"
+            : undefined;
+
+        return {
+          id: `${file.name}-${file.lastModified}-${Date.now()}-${index}`,
+          name: file.name,
+          size: file.size,
+          error,
+        };
+      }),
+    ]);
+    setAttachMenuOpen(false);
+  }
 
   function submitQuestion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const question = draft.trim();
-    if (!question) return;
+    if (!question || hasAttachmentError || sendState === "replying") return;
     onQuestion(question);
-    setDraft("");
-    setAttachmentName(null);
   }
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter" && !event.shiftKey && sendState !== "replying") {
       event.preventDefault();
       event.currentTarget.form?.requestSubmit();
     }
@@ -305,46 +474,192 @@ function PanelComposer({
     <div className="shrink-0 bg-[linear-gradient(180deg,#fff_0%,#fbf8ff_100%)] px-3 pb-2 pt-2.5">
       <form
         onSubmit={submitQuestion}
-        className="rounded-2xl border border-[#e9e4f2] bg-white p-3 shadow-[0_5px_16px_rgba(37,23,61,0.08)]"
+        className="relative rounded-2xl border border-[#d9c9ed] bg-white p-3 shadow-[0_5px_16px_rgba(37,23,61,0.08)]"
       >
-        {attachmentName && (
-          <p className="mb-2 truncate text-[10px] text-[#77728f]">
-            Attached: {attachmentName}
-          </p>
+        {sendState === "failed" && (
+          <div
+            role="status"
+            className="mb-2 flex items-center gap-2 rounded-xl border border-[#ffc9ce] bg-[#fff4f4] px-3 py-2 text-[10px] text-[#c62f40]"
+          >
+            <LuCircleAlert className="shrink-0" size={16} />
+            <span className="flex-1">Couldn’t send. Your message is saved.</span>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="shrink-0 rounded-full border border-[#ffc9ce] bg-white px-3 py-1 font-semibold text-[#c62f40] hover:bg-[#fffafa]"
+            >
+              Try again
+            </button>
+          </div>
         )}
+        {sendState === "slow" && (
+          <div
+            role="status"
+            className="mb-2 flex items-center gap-2 rounded-xl border border-[#f3d9a8] bg-[#fff9ed] px-3 py-2 text-[10px] leading-4 text-[#9a6500]"
+          >
+            <LuCircleAlert className="shrink-0" size={16} />
+            You&apos;re sending messages quickly. Try again in{" "}
+            {rateLimitSeconds} seconds.
+          </div>
+        )}
+        {replyContext && (
+          <div className="mb-2 flex items-start gap-2 rounded-xl border-l-[3px] border-[#b45bea] bg-[#f7f2fc] px-3 py-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-semibold text-[#552394]">
+                Replying to {replyContext.sender}
+              </p>
+              <p className="mt-0.5 line-clamp-2 text-[10px] leading-4 text-[#67627f]">
+                {replyContext.message}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClearReply}
+              aria-label="Remove reply context"
+              className="shrink-0 rounded p-0.5 text-[#8986a9] hover:bg-white"
+            >
+              <LuX size={14} />
+            </button>
+          </div>
+        )}
+        {attachments.map((attachment) => (
+          <div
+            key={attachment.id}
+            className={`mb-2 flex items-center gap-2 rounded-xl border px-2.5 py-2 ${
+              attachment.error
+                ? "border-[#ffc9ce] bg-[#fff5f5]"
+                : "border-[#e8e4f0] bg-white"
+            }`}
+          >
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#f2eafb] text-[#9b67c8]">
+              <LuFileText size={16} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[10px] font-medium text-[#201a35]">
+                {attachment.name}
+              </span>
+              <span
+                className={`block truncate text-[9px] leading-3 ${
+                  attachment.error ? "text-[#d33245]" : "text-[#8986a9]"
+                }`}
+              >
+                {attachment.error ??
+                  `Ready to attach · ${formatFileSize(attachment.size)}`}
+              </span>
+            </span>
+            {attachment.error ? (
+              <LuCircleAlert className="shrink-0 text-[#d33245]" size={15} />
+            ) : (
+              <LuCheck className="shrink-0 text-[#398f68]" size={15} />
+            )}
+            <button
+              type="button"
+              aria-label={`Remove ${attachment.name}`}
+              onClick={() =>
+                setAttachments((current) =>
+                  current.filter((item) => item.id !== attachment.id),
+                )
+              }
+              className="shrink-0 rounded p-0.5 text-[#8986a9] hover:bg-[#f7f4fb]"
+            >
+              <LuX size={14} />
+            </button>
+          </div>
+        ))}
         <textarea
           ref={textareaRef}
           id="kaia-composer"
           value={draft}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => onDraftChange(event.target.value)}
           onKeyDown={handleKeyDown}
           rows={1}
-          placeholder="Ask Kaia about the cohort..."
-          aria-label="Ask Kaia about the cohort"
-          className="block max-h-24 min-h-7 w-full resize-none border-0 bg-transparent p-0 text-[11px] leading-5 text-[#201a35] outline-none placeholder:text-[#8986a9]"
+          placeholder={conversationStarted ? "Message Kaia..." : "Ask Kaia about the cohort..."}
+          aria-label={conversationStarted ? "Message Kaia" : "Ask Kaia about the cohort"}
+          className="block max-h-36 min-h-7 w-full resize-none overflow-y-auto border-0 bg-transparent p-0 text-[11px] leading-5 text-[#201a35] outline-none placeholder:text-[#8986a9]"
         />
         <div className="mt-2 flex items-center gap-2">
           <input
-            ref={fileRef}
+            ref={photoInputRef}
             type="file"
             className="hidden"
-            onChange={(event) =>
-              setAttachmentName(event.target.files?.[0]?.name ?? null)
-            }
+            accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+            multiple
+            onChange={(event) => {
+              addFiles(event.target.files);
+              event.currentTarget.value = "";
+            }}
+          />
+          <input
+            ref={documentInputRef}
+            type="file"
+            className="hidden"
+            accept=".pdf,application/pdf"
+            multiple
+            onChange={(event) => {
+              addFiles(event.target.files);
+              event.currentTarget.value = "";
+            }}
           />
           <button
             type="button"
             aria-label="Attach a file"
-            onClick={() => fileRef.current?.click()}
-            className="grid h-9 w-9 place-items-center rounded-full border border-[#e8e4f0] text-[#5f5a78] hover:bg-[#faf8fd]"
+            aria-expanded={attachMenuOpen}
+            onClick={() => {
+              setAttachMenuOpen((open) => !open);
+              setLanguageOpen(false);
+            }}
+            className={`grid h-9 w-9 place-items-center rounded-full border border-[#e8e4f0] text-[#5f5a78] hover:bg-[#faf8fd] ${
+              attachMenuOpen ? "bg-[#f3eafd] text-[#552394]" : "bg-white"
+            }`}
           >
             <LuPlus size={18} />
           </button>
+          {attachMenuOpen && (
+            <div className="absolute bottom-[calc(100%+8px)] left-3 z-20 w-[250px] rounded-2xl border border-[#eeeaf4] bg-white p-2 shadow-[0_8px_24px_rgba(37,23,61,0.14)]">
+              <button
+                type="button"
+                onClick={() => photoInputRef.current?.click()}
+                className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left hover:bg-[#faf8fd]"
+              >
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#f3ecfb] text-[#6437a1]">
+                  <LuImageIcon size={16} />
+                </span>
+                <span>
+                  <span className="block text-[11px] font-semibold text-[#201a35]">
+                    Photo or screenshot
+                  </span>
+                  <span className="mt-0.5 block text-[9px] text-[#8986a9]">
+                    PNG, JPG · up to 10 MB
+                  </span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => documentInputRef.current?.click()}
+                className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left hover:bg-[#faf8fd]"
+              >
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#f3ecfb] text-[#6437a1]">
+                  <LuFileText size={16} />
+                </span>
+                <span>
+                  <span className="block text-[11px] font-semibold text-[#201a35]">
+                    PDF or document
+                  </span>
+                  <span className="mt-0.5 block text-[9px] text-[#8986a9]">
+                    PDF · up to 10 MB
+                  </span>
+                </span>
+              </button>
+            </div>
+          )}
           <div className="relative">
             <button
               type="button"
               aria-expanded={languageOpen}
-              onClick={() => setLanguageOpen((open) => !open)}
+              onClick={() => {
+                setLanguageOpen((open) => !open);
+                setAttachMenuOpen(false);
+              }}
               className="flex h-9 items-center gap-2 rounded-full border border-[#e8e4f0] px-3 text-[11px] font-medium text-[#5f5a78] hover:bg-[#faf8fd]"
             >
               <LuGlobe size={15} />
@@ -352,35 +667,67 @@ function PanelComposer({
               <LuChevronDown size={13} />
             </button>
             {languageOpen && (
-              <div className="absolute bottom-11 left-0 z-10 min-w-28 rounded-xl border border-[#e8e4f0] bg-white p-1 shadow-lg">
-                {["English", "Spanish"].map((option) => (
+              <div className="absolute bottom-11 left-0 z-20 w-[230px] rounded-2xl border border-[#e8e4f0] bg-white p-2 shadow-[0_8px_24px_rgba(37,23,61,0.14)]">
+                <p className="px-2 py-1.5 text-[9px] font-medium uppercase tracking-[0.08em] text-[#8986a9]">
+                  Kaia replies in
+                </p>
+                {[
+                  { name: "English", beta: false },
+                  { name: "Español", beta: true },
+                  { name: "Português", beta: true },
+                  { name: "Français", beta: true },
+                ].map((option) => (
                   <button
-                    key={option}
+                    key={option.name}
                     type="button"
                     onClick={() => {
-                      setLanguage(option);
+                      setLanguage(option.name);
                       setLanguageOpen(false);
                     }}
-                    className="block w-full rounded-lg px-3 py-2 text-left text-[11px] text-[#5f5a78] hover:bg-[#f7f3fb]"
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[11px] text-[#201a35] hover:bg-[#f7f3fb]"
                   >
-                    {option}
+                    <span className="flex-1">{option.name}</span>
+                    {option.beta && (
+                      <span className="rounded bg-[#f1eafb] px-1.5 py-0.5 text-[8px] font-semibold text-[#7044a5]">
+                        BETA
+                      </span>
+                    )}
+                    {language === option.name && (
+                      <LuCheck className="text-[#552394]" size={14} />
+                    )}
                   </button>
                 ))}
+                <p className="px-2 pb-1 pt-2 text-[9px] leading-3 text-[#8986a9]">
+                  Set from your profile. Other languages are in beta.
+                </p>
               </div>
             )}
           </div>
-          <button
-            type="submit"
-            disabled={!draft.trim()}
-            aria-label="Send message"
-            className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-[#f0ecfb] text-[#8075ac] transition enabled:bg-[#552394] enabled:text-white"
-          >
-            <LuArrowUp size={17} />
-          </button>
+          {sendState === "replying" ? (
+            <button
+              type="button"
+              onClick={onStop}
+              aria-label="Stop Kaia reply"
+              className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-[#552394] text-white hover:bg-[#452076]"
+            >
+              <LuSquare size={13} fill="currentColor" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!draft.trim() || hasAttachmentError}
+              aria-label="Send message"
+              className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-[#f0ecfb] text-[#8075ac] transition enabled:bg-[#552394] enabled:text-white"
+            >
+              <LuArrowUp size={17} />
+            </button>
+          )}
         </div>
-        <p className="mt-2 text-[9px] leading-3 text-[#9893b0]">
-          Enter to send · Shift + Enter for a new line
-        </p>
+        {!conversationStarted && (
+          <p className="mt-2 text-[9px] leading-3 text-[#9893b0]">
+            Enter to send · Shift + Enter for a new line
+          </p>
+        )}
       </form>
       <p className="mt-2 text-center text-[8px] leading-3 text-[#9993b0]">
         Kaia is AI. The Si Her team checks some answers before you get them.
@@ -397,20 +744,75 @@ export function KaiaAssistant() {
   const [expanded, setExpanded] = useState(false);
   const [guidelinesOpen, setGuidelinesOpen] = useState(false);
   const [hasUnreadReply, setHasUnreadReply] = useState(false);
+  const [sendState, setSendState] = useState<SendState>("idle");
+  const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
+  const [composerDraft, setComposerDraft] = useState("");
+  const [replyContext, setReplyContext] = useState<ReplyContext | null>(null);
+  const [conversationStarted, setConversationStarted] = useState(false);
+  const [isChatLocked, setIsChatLocked] = useState(true);
   const [lastQuestion, setLastQuestion] = useState<string | null>(null);
   const [lastReply, setLastReply] = useState<string | null>(null);
+  const lastAttemptAt = useRef<number | null>(null);
 
   useEffect(() => {
     function handleReply(event: WindowEventMap["kaia:reply"]) {
       const message = event.detail?.message;
       if (typeof message !== "string" || !message.trim()) return;
       setLastReply(message);
+      setSendState("idle");
+      if (isOpen) setConversationStarted(true);
       if (!isOpen) setHasUnreadReply(true);
     }
 
     window.addEventListener("kaia:reply", handleReply);
     return () => window.removeEventListener("kaia:reply", handleReply);
   }, [isOpen]);
+
+  useEffect(() => {
+    function handleSendFailure(event: WindowEventMap["kaia:send-failed"]) {
+      const question = event.detail?.question ?? lastQuestion;
+      if (question) {
+        setLastQuestion(question);
+        setComposerDraft(question);
+      }
+      setSendState("failed");
+    }
+
+    function handleRateLimit(event: WindowEventMap["kaia:rate-limited"]) {
+      const seconds = event.detail?.retryAfterSeconds;
+      if (typeof seconds !== "number" || seconds <= 0) return;
+      setRateLimitSeconds(Math.ceil(seconds));
+      setSendState("slow");
+    }
+
+    function handleRegistrationConfirmed() {
+      setIsChatLocked(false);
+    }
+
+    window.addEventListener("kaia:send-failed", handleSendFailure);
+    window.addEventListener("kaia:rate-limited", handleRateLimit);
+    window.addEventListener(
+      "kaia:registration-confirmed",
+      handleRegistrationConfirmed,
+    );
+    return () => {
+      window.removeEventListener("kaia:send-failed", handleSendFailure);
+      window.removeEventListener("kaia:rate-limited", handleRateLimit);
+      window.removeEventListener(
+        "kaia:registration-confirmed",
+        handleRegistrationConfirmed,
+      );
+    };
+  }, [lastQuestion]);
+
+  useEffect(() => {
+    if (sendState !== "slow" || rateLimitSeconds <= 0) return;
+    const timer = window.setTimeout(() => {
+      setRateLimitSeconds((seconds) => Math.max(0, seconds - 1));
+      if (rateLimitSeconds === 1) setSendState("idle");
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [rateLimitSeconds, sendState]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -429,14 +831,41 @@ export function KaiaAssistant() {
     setActiveTab("help");
     setExpanded(false);
     setGuidelinesOpen(false);
+    setConversationStarted(false);
+    setReplyContext(null);
     setHasUnreadReply(false);
     setIsOpen(true);
   }
 
   function submitQuestion(question: string) {
+    const elapsed = lastAttemptAt.current
+      ? Date.now() - lastAttemptAt.current
+      : Number.POSITIVE_INFINITY;
+    const secondsRemaining = Math.ceil((20_000 - elapsed) / 1000);
+    if (secondsRemaining > 0) {
+      setRateLimitSeconds(secondsRemaining);
+      setComposerDraft(question);
+      setSendState("slow");
+      return;
+    }
+
+    lastAttemptAt.current = Date.now();
     setLastQuestion(question);
     setLastReply(null);
-    setActiveTab("chat");
+    setComposerDraft("");
+    setReplyContext(null);
+    setConversationStarted(true);
+    setSendState("replying");
+    setActiveTab("help");
+  }
+
+  function retryQuestion() {
+    if (!lastQuestion) return;
+    submitQuestion(lastQuestion);
+  }
+
+  function stopReply() {
+    setSendState("idle");
   }
 
   const focusQuestion = () => {
@@ -497,19 +926,28 @@ export function KaiaAssistant() {
               <TabButton
                 tab="updates"
                 activeTab={activeTab}
-                onClick={setActiveTab}
+                onClick={(tab) => {
+                  setActiveTab(tab);
+                  setGuidelinesOpen(false);
+                }}
                 count={2}
               />
               <TabButton
                 tab="chat"
                 activeTab={activeTab}
-                onClick={setActiveTab}
+                onClick={(tab) => {
+                  setActiveTab(tab);
+                  setGuidelinesOpen(false);
+                }}
                 count={12}
               />
               <TabButton
                 tab="help"
                 activeTab={activeTab}
-                onClick={setActiveTab}
+                onClick={(tab) => {
+                  setActiveTab(tab);
+                  setGuidelinesOpen(false);
+                }}
               />
             </nav>
             <div className="flex items-center gap-1">
@@ -546,76 +984,118 @@ export function KaiaAssistant() {
             className="flex min-h-0 flex-1 flex-col overflow-hidden"
           >
             {activeTab === "help" && (
-              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                <div className="flex flex-1 flex-col justify-center px-4 py-4">
-                  <HelpWelcome
-                    variant={welcomeVariant}
-                    expanded={expanded}
-                    onToggleExpanded={() => setExpanded((value) => !value)}
-                  />
+              conversationStarted ? (
+                <ConversationThread
+                  question={
+                    sendState === "failed" || sendState === "slow"
+                      ? null
+                      : lastQuestion
+                  }
+                  reply={lastReply}
+                  isReplying={sendState === "replying"}
+                  showPrompt={
+                    sendState === "failed" || sendState === "slow"
+                  }
+                  onReplyTo={setReplyContext}
+                />
+              ) : (
+                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                  <div className="flex flex-1 flex-col justify-center px-4 py-4">
+                    <HelpWelcome
+                      variant={welcomeVariant}
+                      expanded={expanded}
+                      onToggleExpanded={() =>
+                        setExpanded((value) => !value)
+                      }
+                    />
+                  </div>
+                  <div className="grid shrink-0 gap-2 px-3 pb-2 max-[520px]:hidden">
+                    {welcomeVariant === "returning" ? (
+                      <>
+                        <QuickAction
+                          icon="updates"
+                          title="2 new updates"
+                          description="Module 3 is open · live session Thursday"
+                          badge="2"
+                          onClick={() => setActiveTab("updates")}
+                        />
+                        <QuickAction
+                          icon="question"
+                          title="Your question was answered"
+                          description="“When does Module 3 open?” · the team replied"
+                          onClick={() => {
+                            if (!lastReply) {
+                              setLastQuestion("When does Module 3 open?");
+                              setLastReply(
+                                "Module 3 opens on Monday, Oct 12 at 10:00 AM.",
+                              );
+                            }
+                            setConversationStarted(true);
+                          }}
+                        />
+                        <QuickAction
+                          icon="support"
+                          title="Get support"
+                          description="Wallet, access, or anything that is stuck"
+                          onClick={() => setActiveTab("chat")}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <QuickAction
+                          icon="question"
+                          title="Ask a question"
+                          description="Modules, quizzes, badges, your certificate"
+                          onClick={focusQuestion}
+                        />
+                        <QuickAction
+                          icon="updates"
+                          title="Cohort updates"
+                          description="Module 3 is open · live session Thursday"
+                          badge="2"
+                          onClick={() => setActiveTab("updates")}
+                        />
+                        <QuickAction
+                          icon="support"
+                          title="Get support"
+                          description="Wallet, access, or anything that is stuck"
+                          onClick={() => setActiveTab("chat")}
+                        />
+                      </>
+                    )}
+                  </div>
                 </div>
-                <div className="grid shrink-0 gap-2 px-3 pb-2 max-[520px]:hidden">
-                  {welcomeVariant === "returning" ? (
-                    <>
-                      <QuickAction
-                        icon="updates"
-                        title="2 new updates"
-                        description="Module 3 is open · live session Thursday"
-                        badge="2"
-                        onClick={() => setActiveTab("updates")}
-                      />
-                      <QuickAction
-                        icon="question"
-                        title="Your question was answered"
-                        description="“When does Module 3 open?” · the team replied"
-                        onClick={() => {
-                          if (!lastReply) {
-                            setLastQuestion("When does Module 3 open?");
-                            setLastReply(
-                              "Module 3 is open now. The live session is Thursday.",
-                            );
-                          }
-                          setActiveTab("chat");
-                        }}
-                      />
-                      <QuickAction
-                        icon="support"
-                        title="Get support"
-                        description="Wallet, access, or anything that is stuck"
-                        onClick={() => setActiveTab("chat")}
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <QuickAction
-                        icon="question"
-                        title="Ask a question"
-                        description="Modules, quizzes, badges, your certificate"
-                        onClick={focusQuestion}
-                      />
-                      <QuickAction
-                        icon="updates"
-                        title="Cohort updates"
-                        description="Module 3 is open · live session Thursday"
-                        badge="2"
-                        onClick={() => setActiveTab("updates")}
-                      />
-                      <QuickAction
-                        icon="support"
-                        title="Get support"
-                        description="Wallet, access, or anything that is stuck"
-                        onClick={() => setActiveTab("chat")}
-                      />
-                    </>
-                  )}
-                </div>
-              </div>
+              )
             )}
             {activeTab === "updates" && <UpdatesContent />}
             {activeTab === "chat" && (
-              <ChatContent question={lastQuestion} reply={lastReply} />
+              <ChatContent
+                isLocked={isChatLocked}
+                question={lastQuestion}
+                reply={lastReply}
+                isReplying={sendState === "replying"}
+                showPrompt={false}
+                onAskAccess={() => {
+                  setComposerDraft("Can you check my member access?");
+                  focusQuestion();
+                }}
+                onReplyTo={setReplyContext}
+              />
             )}
-            <PanelComposer onQuestion={submitQuestion} />
+            {(activeTab !== "chat" || !isChatLocked) && (
+              <PanelComposer
+                draft={composerDraft}
+                onDraftChange={setComposerDraft}
+                onQuestion={submitQuestion}
+                onRetry={retryQuestion}
+                onStop={stopReply}
+                sendState={sendState}
+                rateLimitSeconds={rateLimitSeconds}
+                replyContext={replyContext}
+                onClearReply={() => setReplyContext(null)}
+                conversationStarted={conversationStarted}
+              />
+            )}
           </div>
         </section>
       )}

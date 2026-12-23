@@ -28,6 +28,11 @@ import {
   LuVolume2,
   LuX,
 } from "react-icons/lu";
+import {
+  ChatApiError,
+  loadChatHistory,
+  streamChatMessage,
+} from "./chat-client";
 
 type PanelTab = "updates" | "chat" | "help";
 type WelcomeVariant = "first" | "returning";
@@ -407,8 +412,8 @@ function PanelComposer({
 }: {
   draft: string;
   onDraftChange: (draft: string) => void;
-  onQuestion: (question: string) => void;
-  onRetry: () => void;
+  onQuestion: (question: string, language: string) => void;
+  onRetry: (language: string) => void;
   onStop: () => void;
   sendState: SendState;
   rateLimitSeconds: number;
@@ -460,7 +465,7 @@ function PanelComposer({
     event.preventDefault();
     const question = draft.trim();
     if (!question || hasAttachmentError || sendState === "replying") return;
-    onQuestion(question);
+    onQuestion(question, language);
   }
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
@@ -482,10 +487,12 @@ function PanelComposer({
             className="mb-2 flex items-center gap-2 rounded-xl border border-[#ffc9ce] bg-[#fff4f4] px-3 py-2 text-[10px] text-[#c62f40]"
           >
             <LuCircleAlert className="shrink-0" size={16} />
-            <span className="flex-1">Couldn’t send. Your message is saved.</span>
+            <span className="flex-1">
+              Kaia is unavailable right now, try again later
+            </span>
             <button
               type="button"
-              onClick={onRetry}
+              onClick={() => onRetry(language)}
               className="shrink-0 rounded-full border border-[#ffc9ce] bg-white px-3 py-1 font-semibold text-[#c62f40] hover:bg-[#fffafa]"
             >
               Try again
@@ -736,7 +743,16 @@ function PanelComposer({
   );
 }
 
-export function KaiaAssistant() {
+type KaiaAssistantProps = {
+  apiBaseUrl?: string;
+  authToken?: string;
+};
+
+export function KaiaAssistant({
+  apiBaseUrl = process.env.NEXT_PUBLIC_KAIA_API_URL ||
+    "http://localhost:4000",
+  authToken = process.env.NEXT_PUBLIC_KAIA_AUTH_TOKEN,
+}: KaiaAssistantProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<PanelTab>("help");
   const [welcomeVariant, setWelcomeVariant] =
@@ -752,7 +768,34 @@ export function KaiaAssistant() {
   const [isChatLocked, setIsChatLocked] = useState(true);
   const [lastQuestion, setLastQuestion] = useState<string | null>(null);
   const [lastReply, setLastReply] = useState<string | null>(null);
-  const lastAttemptAt = useRef<number | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadChatHistory({
+      apiBaseUrl,
+      authToken,
+      signal: controller.signal,
+      limit: 50,
+    })
+      .then((messages) => {
+        const latestUser = [...messages]
+          .reverse()
+          .find((message) => message.role === "user");
+        const latestAssistant = [...messages]
+          .reverse()
+          .find((message) => message.role === "assistant");
+        setLastQuestion(latestUser?.content || null);
+        setLastReply(latestAssistant?.content || null);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        console.error("Unable to load Kaia chat history", error);
+      });
+    return () => controller.abort();
+  }, [apiBaseUrl, authToken]);
 
   useEffect(() => {
     function handleReply(event: WindowEventMap["kaia:reply"]) {
@@ -831,40 +874,63 @@ export function KaiaAssistant() {
     setActiveTab("help");
     setExpanded(false);
     setGuidelinesOpen(false);
-    setConversationStarted(false);
+    setConversationStarted(Boolean(lastReply || lastQuestion));
     setReplyContext(null);
     setHasUnreadReply(false);
     setIsOpen(true);
   }
 
-  function submitQuestion(question: string) {
-    const elapsed = lastAttemptAt.current
-      ? Date.now() - lastAttemptAt.current
-      : Number.POSITIVE_INFINITY;
-    const secondsRemaining = Math.ceil((20_000 - elapsed) / 1000);
-    if (secondsRemaining > 0) {
-      setRateLimitSeconds(secondsRemaining);
-      setComposerDraft(question);
-      setSendState("slow");
-      return;
-    }
-
-    lastAttemptAt.current = Date.now();
+  async function submitQuestion(question: string, language: string) {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLastQuestion(question);
-    setLastReply(null);
+    setLastReply("");
     setComposerDraft("");
     setReplyContext(null);
     setConversationStarted(true);
     setSendState("replying");
     setActiveTab("help");
+
+    let reply = "";
+    try {
+      await streamChatMessage({
+        apiBaseUrl,
+        authToken,
+        message: question,
+        language,
+        signal: controller.signal,
+        onChunk: (content) => {
+          reply += content;
+          setLastReply(reply);
+        },
+      });
+      setSendState("idle");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
+      if (error instanceof ChatApiError && error.status === 429) {
+        setRateLimitSeconds(error.retryAfterSeconds || 1);
+        setComposerDraft(question);
+        setSendState("slow");
+        return;
+      }
+      setComposerDraft(question);
+      setSendState("failed");
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+    }
   }
 
-  function retryQuestion() {
+  function retryQuestion(language: string) {
     if (!lastQuestion) return;
-    submitQuestion(lastQuestion);
+    void submitQuestion(lastQuestion, language);
   }
 
   function stopReply() {
+    abortRef.current?.abort();
+    abortRef.current = null;
     setSendState("idle");
   }
 

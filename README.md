@@ -21,4 +21,19 @@ Open [http://localhost:3000](http://localhost:3000) for the learner dashboard, o
 - Learner home dashboard with profile, badge progress, onboarding module, and certificate status.
 - Open the Kaia assistant from the launcher, with first-visit, returning-visit, and expanded welcome states.
 
-The assistant panel docks at 400×800 on desktop and fills the viewport at widths up to 520px. Its welcome state is stored in browser local storage. The composer includes attachment and language menus, expanding drafts, reply context, and sending, failure, and rate-limit states. It is not connected to an assistant backend yet: outgoing prompts remain local. The UI can receive `kaia:reply` events with `{ message: string }`, `kaia:send-failed` events with an optional `{ question: string }`, and `kaia:rate-limited` events with `{ retryAfterSeconds: number }`; dispatch `kaia:registration-confirmed` to unlock the member-chat tab. A shared, multi-user experience requires connecting an authenticated chat API and real-time transport; those service details are not configured in this project.
+The assistant panel docks at 400×800 on desktop and fills the viewport at widths up to 520px. Its welcome state is stored in browser local storage. The composer includes attachment and language menus, expanding drafts, reply context, and sending, failure, and rate-limit states.
+
+The frontend calls the separate `backend` app server over SSE. The backend
+verifies the app JWT, resolves the member's program through the CMS/CRM,
+persists messages, enforces 20 messages per 10 minutes, and calls OpenClaw.
+The browser does not receive the gateway token. Set
+`NEXT_PUBLIC_KAIA_API_URL` to the app server URL.
+
+For local development, set `NEXT_PUBLIC_KAIA_AUTH_TOKEN` to a JWT signed by
+the backend's `JWT_SECRET` or `JWT_PUBLIC_KEY`. The JWT must contain a
+`memberId`, `sub`, or `id` claim. Embedded integrations can pass an
+`authToken` prop to `KaiaAssistant` instead.
+
+The UI still accepts `kaia:reply`, `kaia:send-failed`, and
+`kaia:rate-limited` events for non-chat integrations. Dispatch
+`kaia:registration-confirmed` to unlock the member-chat tab.

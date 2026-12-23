@@ -24,14 +24,15 @@ Open [http://localhost:3000](http://localhost:3000) for the learner dashboard, o
 The assistant panel docks at 400×800 on desktop and fills the viewport at widths up to 520px. Its welcome state is stored in browser local storage. The composer includes attachment and language menus, expanding drafts, reply context, and sending, failure, and rate-limit states.
 
 The frontend calls the separate `backend` app server over SSE. The backend
-verifies the app JWT, resolves the member's program through the CMS/CRM,
+verifies the app JWT, resolves the member through the Kaia member lookup,
 persists messages, enforces 20 messages per 10 minutes, and calls OpenClaw.
 The browser does not receive the gateway token. Set
 `NEXT_PUBLIC_KAIA_API_URL` to the app server URL.
 
 For local development, set `NEXT_PUBLIC_KAIA_AUTH_TOKEN` to a JWT signed by
 the backend's `JWT_SECRET` or `JWT_PUBLIC_KEY`. The JWT must contain a
-`memberId`, `sub`, or `id` claim. Embedded integrations can pass an
+`memberId`, `sub`, or `id` claim, or an `email` claim, plus the app's
+`program`, `programName`, or `programId`. Embedded integrations can pass an
 `authToken` prop to `KaiaAssistant` instead.
 
 The UI still accepts `kaia:reply`, `kaia:send-failed`, and
